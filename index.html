@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>きずなや相場表</title>
+<style>
+    :root {
+        --primary: #1a252f;
+        --gold: #d4af37;
+        --gold-bg: #fffbf0;
+        --silver: #bdc3c7;
+        --silver-bg: #f8f9fa;
+        --text-main: #333333;
+        --text-muted: #666666;
+        --border-color: #e2e8f0;
+    }
+
+    * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+    }
+
+    body {
+        font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', Meiryo, sans-serif;
+        background-color: #f0f2f5;
+        color: var(--text-main);
+        
+        /* 意図しないテキスト選択を防ぐ */
+        -webkit-user-select: none;
+        user-select: none;
+        
+        padding: 10px;
+    }
+
+    .app-container {
+        max-width: 600px;
+        margin: 0 auto;
+        background: #ffffff;
+        border-radius: 16px;
+        box-shadow: 0 10px 25px rgba(0,0,0,0.05);
+        overflow: hidden;
+    }
+
+    /* ヘッダー */
+    .header {
+        background-color: var(--primary);
+        color: #ffffff; /* ロック解除時はJSで少し色を変えます */
+        text-align: center;
+        padding: 18px 15px;
+        font-size: 1.1rem;
+        font-weight: bold;
+        letter-spacing: 1px;
+        transition: color 0.3s;
+    }
+
+    /* セクションタイトル */
+    .section-header {
+        padding: 12px 15px;
+        font-size: 1.05rem;
+        font-weight: bold;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-bottom: 2px solid;
+    }
+    .section-gold {
+        background-color: var(--gold-bg);
+        color: #b8860b;
+        border-bottom-color: var(--gold);
+    }
+    .section-platinum {
+        background-color: var(--silver-bg);
+        color: #5a6a77;
+        border-bottom-color: var(--silver);
+    }
+    .section-other {
+        background-color: #ffffff;
+        color: var(--text-muted);
+        border-bottom-color: var(--border-color);
+        border-top: 4px solid #f0f2f5;
+    }
+
+    /* テーブルレイアウト */
+    .grid-row {
+        display: grid;
+        grid-template-columns: 2fr 2.5fr 1.5fr 2.5fr;
+        border-bottom: 1px solid var(--border-color);
+        align-items: center;
+        font-size: 0.95rem;
+    }
+    
+    .grid-header {
+        background-color: #fafafa;
+        font-size: 0.8rem;
+        font-weight: bold;
+        color: var(--text-muted);
+    }
+
+    .grid-ingot {
+        font-weight: bold;
+        background-color: #fafbfc;
+    }
+
+    .cell {
+        padding: 12px 8px;
+        text-align: right;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .cell-left {
+        text-align: left;
+        padding-left: 15px;
+    }
+
+    .note-cell {
+        font-size: 0.85rem;
+        color: var(--text-muted);
+    }
+
+    @media (max-width: 480px) {
+        .grid-row {
+            font-size: 0.85rem;
+            grid-template-columns: 1.8fr 2.5fr 1.5fr 2.2fr;
+        }
+        .cell {
+            padding: 12px 4px;
+        }
+        .cell-left {
+            padding-left: 10px;
+        }
+    }
+
+    /* 編集機能の見た目を完全に隠蔽 */
+    .editable {
+        cursor: default; 
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    /* ===== 専用の編集モーダル（ポップアップ） ===== */
+    #custom-modal-overlay {
+        display: none;
+        position: fixed;
+        top: 0; left: 0; right: 0; bottom: 0;
+        background: rgba(0, 0, 0, 0.5);
+        z-index: 9999;
+        align-items: center;
+        justify-content: center;
+    }
+    #custom-modal {
+        background: #fff;
+        width: 90%;
+        max-width: 350px;
+        border-radius: 12px;
+        padding: 20px;
+        box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+    }
+    #custom-modal h3 {
+        margin-bottom: 15px;
+        font-size: 1.1rem;
+        color: var(--primary);
+        text-align: center;
+    }
+    #custom-modal input {
+        width: 100%;
+        padding: 12px;
+        font-size: 1.1rem;
+        border: 1px solid var(--border-color);
+        border-radius: 6px;
+        margin-bottom: 20px;
+        box-sizing: border-box;
+    }
+    #custom-modal .buttons {
+        display: flex;
+        gap: 10px;
+    }
+    #custom-modal button {
+        flex: 1;
+        padding: 12px;
+        font-size: 1rem;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+        font-weight: bold;
+    }
+    #btn-cancel {
+        background: #e0e0e0;
+        color: #333;
+    }
+    #btn-save {
+        background: #3498db;
+        color: #fff;
+    }
+</style>
+</head>
+<body>
+
+<div class="app-container" id="app">
+    <!-- コンテンツはJavaScriptで生成されます -->
+</div>
+
+<!-- オリジナルの編集画面 -->
+<div id="custom-modal-overlay">
+    <div id="custom-modal">
+        <h3 id="modal-title">値を編集</h3>
+        <input type="text" id="modal-input" autocomplete="off">
+        <div class="buttons">
+            <button id="btn-cancel">キャンセル</button>
+            <button id="btn-save">保存</button>
+        </div>
+    </div>
+</div>
+
+<script>
+// アプリケーションの状態（データ）
+const state = {
+    date: "2026年5月21日のきずなや相場",
+    gold: {
+        ingotName: "インゴット",
+        ingotPrice: 25305,
+        items: [
+            { name: "K24", percent: 98.10, note: "" },
+            { name: "K23", percent: 93.45, note: "" },
+            { name: "K22", percent: 88.86, note: "" },
+            { name: "K21.6", percent: 87.55, note: "" },
+            { name: "K20", percent: 81.05, note: "" },
+            { name: "K18", percent: 74.85, note: "" },
+            { name: "K17", percent: 63.00, note: "" },
+            { name: "K14", percent: 55.05, note: "" },
+            { name: "K12", percent: "", note: "" }, // K12追加済み
+            { name: "K10", percent: 45.05, note: "" },
+            { name: "K9", percent: 34.55, note: "" }
+        ],
+        specials: [
+            { name: "K18WG", note: "K18と同額" },
+            { name: "K14WG", note: "K14と同額" }
+        ]
+    },
+    platinum: {
+        ingotName: "インゴット",
+        ingotPrice: 10784,
+        items: [
+            { name: "Pt1000", percent: 98.05, note: "" },
+            { name: "Pt950", percent: 93.55, note: "" },
+            { name: "Pt900", percent: 96.00, note: "" },
+            { name: "Pt850", percent: 91.10, note: "" },
+            { name: "Pt.pm", percent: 84.95, note: "" }
+        ]
+    },
+    others: [
+        { name: "シルバー", note: "GM相場" },
+        { name: "コンビ", note: "GM同額以上保証" }
+    ]
+};
+
+// 編集モードの状態（初期はOFF）
+let isEditMode = false;
+let currentEditPath = "";
+
+// 価格計算（小数点以下切り捨て）
+function calculatePrice(ingotPrice, percent) {
+    if (percent === "" || percent === null || isNaN(percent)) return "";
+    const rawValue = ingotPrice * (percent / 100);
+    return Math.floor(rawValue);
+}
+
+// カンマ区切りフォーマット
+function formatNumber(num) {
+    if (num === "" || num === undefined || isNaN(num)) return "";
+    return Number(num).toLocaleString('ja-JP');
+}
+
+// 画面の描画
+function render() {
+    const app = document.getElementById('app');
+    
+    // 編集モードONの時は、自分にだけ分かるようにヘッダーの文字色を少しだけ暗くする
+    const headerColor = isEditMode ? "#b0bec5" : "#ffffff";
+
+    // ※スマホブラウザで確実にタップ判定させるため、各要素に空の onclick="" を追加しています
+    let html = `
+        <div class="header editable" data-path="date" style="color: ${headerColor};" id="main-header" onclick="">${state.date}</div>
+        
+        <!-- 金価格 -->
+        <div class="section-header section-gold">🔶 金価格</div>
+        <div class="grid-row grid-header">
+            <div class="cell cell-left">品位</div>
+            <div class="cell">価格/g</div>
+            <div class="cell">％</div>
+            <div class="cell">備考</div>
+        </div>
+        <div class="grid-row grid-ingot">
+            <div class="cell cell-left editable" data-path="gold.ingotName" onclick="">${state.gold.ingotName}</div>
+            <div class="cell editable" data-path="gold.ingotPrice" onclick="">${formatNumber(state.gold.ingotPrice)}</div>
+            <div class="cell">100.00%</div>
+            <div class="cell"></div>
+        </div>
+    `;
+
+    state.gold.items.forEach((item, index) => {
+        const price = calculatePrice(state.gold.ingotPrice, item.percent);
+        const percentDisplay = item.percent !== "" ? Number(item.percent).toFixed(2) + "%" : "";
+        html += `
+        <div class="grid-row">
+            <div class="cell cell-left editable" data-path="gold.items.${index}.name" onclick="">${item.name}</div>
+            <div class="cell">${formatNumber(price)}</div>
+            <div class="cell editable" data-path="gold.items.${index}.percent" onclick="">${percentDisplay}</div>
+            <div class="cell editable note-cell" data-path="gold.items.${index}.note" onclick="">${item.note}</div>
+        </div>`;
+    });
+
+    state.gold.specials.forEach((item, index) => {
+        html += `
+        <div class="grid-row">
+            <div class="cell cell-left editable" data-path="gold.specials.${index}.name" onclick="">${item.name}</div>
+            <div class="cell"></div>
+            <div class="cell"></div>
+            <div class="cell editable note-cell" data-path="gold.specials.${index}.note" onclick="">${item.note}</div>
+        </div>`;
+    });
+
+    html += `
+        <!-- プラチナ価格 -->
+        <div class="section-header section-platinum">🔷 プラチナ価格</div>
+        <div class="grid-row grid-header">
+            <div class="cell cell-left">品位</div>
+            <div class="cell">価格/g</div>
+            <div class="cell">％</div>
+            <div class="cell">備考</div>
+        </div>
+        <div class="grid-row grid-ingot">
+            <div class="cell cell-left editable" data-path="platinum.ingotName" onclick="">${state.platinum.ingotName}</div>
+            <div class="cell editable" data-path="platinum.ingotPrice" onclick="">${formatNumber(state.platinum.ingotPrice)}</div>
+            <div class="cell">100.00%</div>
+            <div class="cell"></div>
+        </div>
+    `;
+
+    state.platinum.items.forEach((item, index) => {
+        const price = calculatePrice(state.platinum.ingotPrice, item.percent);
+        const percentDisplay = item.percent !== "" ? Number(item.percent).toFixed(2) + "%" : "";
+        html += `
+        <div class="grid-row">
+            <div class="cell cell-left editable" data-path="platinum.items.${index}.name" onclick="">${item.name}</div>
+            <div class="cell">${formatNumber(price)}</div>
+            <div class="cell editable" data-path="platinum.items.${index}.percent" onclick="">${percentDisplay}</div>
+            <div class="cell editable note-cell" data-path="platinum.items.${index}.note" onclick="">${item.note}</div>
+        </div>`;
+    });
+
+    html += `
+        <!-- その他 -->
+        <div class="section-header section-other" id="lock-switch" onclick="">⚪ その他</div>
+    `;
+    
+    state.others.forEach((item, index) => {
+        html += `
+        <div class="grid-row">
+            <div class="cell cell-left editable" data-path="others.${index}.name" onclick="">${item.name}</div>
+            <div class="cell"></div>
+            <div class="cell"></div>
+            <div class="cell editable note-cell" data-path="others.${index}.note" onclick="">${item.note}</div>
+        </div>`;
+    });
+
+    app.innerHTML = html;
+    setupInteraction();
+}
+
+// -----------------------------------------
+// 操作周りの設定（一番シンプルな1タップ方式）
+// -----------------------------------------
+function setupInteraction() {
+    
+    // 1. ヘッダー（きずなや相場）の処理
+    const header = document.getElementById('main-header');
+    header.addEventListener('click', () => {
+        if (!isEditMode) {
+            // ロック中なら、1タップでロック解除する
+            isEditMode = true;
+            render(); // ヘッダーの色を少し変えるために再描画
+        } else {
+            // ロック解除中なら、日付の編集画面を開く
+            openModal(header.getAttribute('data-path'));
+        }
+    });
+
+    // 2. 「⚪ その他」タイトルの処理（ロックボタンとして使う）
+    const lockSwitch = document.getElementById('lock-switch');
+    if (lockSwitch) {
+        lockSwitch.addEventListener('click', () => {
+            if (isEditMode) {
+                // ロック解除中なら、1タップでロック状態に戻す
+                isEditMode = false;
+                render(); // ヘッダーの色を白に戻すために再描画
+            }
+        });
+    }
+
+    // 3. 各セルのクリック処理
+    const editables = document.querySelectorAll('.editable');
+    editables.forEach(element => {
+        if (element.id === 'main-header') return; // ヘッダーは上で処理済みなので無視
+
+        element.addEventListener('click', () => {
+            if (isEditMode) {
+                // ロック解除中のみ編集画面を開く
+                openModal(element.getAttribute('data-path'));
+            }
+        });
+    });
+}
+
+// -----------------------------------------
+// カスタムモーダル（入力画面）の処理
+// -----------------------------------------
+const modalOverlay = document.getElementById('custom-modal-overlay');
+const modalInput = document.getElementById('modal-input');
+const btnSave = document.getElementById('btn-save');
+const btnCancel = document.getElementById('btn-cancel');
+
+// モーダルを開く
+function openModal(path) {
+    currentEditPath = path;
+    const keys = path.split('.');
+    let target = state;
+    for (let i = 0; i < keys.length - 1; i++) {
+        target = target[keys[i]];
+    }
+    const propertyKey = keys[keys.length - 1];
+    const currentValue = target[propertyKey];
+
+    // 入力欄に現在の値をセット
+    if (typeof currentValue === 'number' && propertyKey === 'percent') {
+        modalInput.value = currentValue.toFixed(2);
+    } else {
+        modalInput.value = currentValue;
+    }
+
+    modalOverlay.style.display = 'flex'; // 表示
+    modalInput.focus();
+}
+
+// モーダルを閉じる
+function closeModal() {
+    modalOverlay.style.display = 'none';
+    currentEditPath = "";
+}
+
+// 保存ボタン
+btnSave.addEventListener('click', () => {
+    if (!currentEditPath) return;
+
+    const keys = currentEditPath.split('.');
+    let target = state;
+    for (let i = 0; i < keys.length - 1; i++) {
+        target = target[keys[i]];
+    }
+    const propertyKey = keys[keys.length - 1];
+    const newValue = modalInput.value.trim();
+
+    if (propertyKey === 'percent' || propertyKey === 'ingotPrice') {
+        if (newValue === "") {
+             target[propertyKey] = "";
+        } else {
+            const parsedValue = parseFloat(newValue.replace(/[^0-9.-]/g, ''));
+            if (!isNaN(parsedValue)) {
+                target[propertyKey] = parsedValue;
+            } else {
+                modalInput.value = "エラー: 数値のみ";
+                setTimeout(() => { modalInput.value = ""; }, 1000);
+                return;
+            }
+        }
+    } else {
+        target[propertyKey] = newValue;
+    }
+
+    closeModal();
+    render();
+});
+
+// キャンセルボタン
+btnCancel.addEventListener('click', closeModal);
+
+// 初回レンダリング
+render();
+
+</script>
+</body>
+</html>
