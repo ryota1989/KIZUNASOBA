@@ -213,9 +213,22 @@
     </div>
 </div>
 
-<script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+import { getAuth, signInAnonymously, onAuthStateChanged, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+// クラウドデータベース設定
+const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {};
+const firebaseApp = initializeApp(firebaseConfig);
+const auth = getAuth(firebaseApp);
+const db = getFirestore(firebaseApp);
+const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+
+let user = null;
+
 // アプリケーションの状態（データ）
-const state = {
+let state = {
     date: "2026年5月21日のきずなや相場",
     gold: {
         ingotName: "インゴット",
@@ -478,6 +491,12 @@ btnSave.addEventListener('click', () => {
         target[propertyKey] = newValue;
     }
 
+    // 変更をクラウドに保存して、みんなの画面を更新する
+    if (user) {
+        const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'marketRates', 'current');
+        setDoc(docRef, state).catch(err => console.error(err));
+    }
+
     closeModal();
     render();
 });
@@ -485,8 +504,43 @@ btnSave.addEventListener('click', () => {
 // キャンセルボタン
 btnCancel.addEventListener('click', closeModal);
 
-// 初回レンダリング
+// 初回レンダリング（データ取得までの仮表示）
 render();
+
+// --- クラウドストレージの初期化と同期設定 ---
+const initAuth = async () => {
+    try {
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+            await signInAnonymously(auth);
+        }
+    } catch (error) {
+        console.error("認証エラー:", error);
+    }
+};
+
+initAuth();
+
+onAuthStateChanged(auth, (currentUser) => {
+    user = currentUser;
+    if (user) {
+        // クラウド上の共有データを監視
+        const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'marketRates', 'current');
+        onSnapshot(docRef, (docSnap) => {
+            if (docSnap.exists()) {
+                // クラウドにデータがあればそれで上書きする
+                state = docSnap.data();
+                render(); // データが更新されたら再描画
+            } else {
+                // 初回アクセス時のみ、初期データをクラウドに保存
+                setDoc(docRef, state).catch(e => console.error(e));
+            }
+        }, (error) => {
+            console.error("同期エラー:", error);
+        });
+    }
+});
 
 </script>
 </body>
